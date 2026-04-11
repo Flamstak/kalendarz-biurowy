@@ -1,37 +1,63 @@
-// src/app/data.ts
+// data.ts
 
-export const SWIETA_2026: Record<string, string> = {
-  "01-01": "Nowy Rok",
-  "01-06": "Trzech Króli",
-  "04-05": "Wielkanoc",
-  "04-06": "Poniedziałek Wielkanocny",
-  "05-01": "Święto Pracy",
-  "05-03": "Święto Konstytucji 3 Maja",
-  "06-04": "Boże Ciało",
-  "08-15": "Wniebowzięcie NMP",
-  "11-01": "Wszystkich Świętych",
-  "11-11": "Święto Niepodległości",
-  "12-25": "Boże Narodzenie",
-  "12-26": "Drugi dzień Świąt",
-};
+// 1. Algorytm Gaussa do wyliczania Wielkanocy
+export function getEaster(year: number): Date {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  
+  return new Date(year, month - 1, day);
+}
 
-export const NIEDZIELE_HANDLOWE_2026 = [
-  "2026-01-25", "2026-03-29", "2026-04-26", "2026-06-28", "2026-08-30", "2026-12-13", "2026-12-20"
-];
+// Funkcja pomocnicza do dodawania dni do daty
+function addDays(date: Date, days: number): Date {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+}
 
-export const FAZY_KSIEZYCA_2026: Record<string, string> = {
-  "01-03": "🌕", "02-01": "🌕", "03-03": "🌕", "04-02": "🌕", "05-01": "🌕", "05-31": "🌕",
-  "06-29": "🌕", "07-29": "🌕", "08-27": "🌕", "09-26": "🌕", "10-26": "🌕", "11-24": "🌕", "12-24": "🌕",
-  "01-19": "🌑", "02-17": "🌑", "03-19": "🌑", "04-17": "🌑", "05-16": "🌑", "06-15": "🌑",
-  "07-14": "🌑", "08-12": "🌑", "09-11": "🌑", "10-10": "🌑", "11-09": "🌑", "12-09": "🌑",
-  "01-26": "🌓", "02-25": "🌓", "03-26": "🌓", "04-24": "🌓", "05-23": "🌓", "06-21": "🌓",
-  "07-21": "🌓", "08-19": "🌓", "09-18": "🌓", "10-18": "🌓", "11-17": "🌓", "12-17": "🌓",
-  "01-11": "🌗", "02-10": "🌗", "03-11": "🌗", "04-10": "🌗", "05-09": "🌗", "06-08": "🌗",
-  "07-07": "🌗", "08-06": "🌗", "09-04": "🌗", "10-04": "🌗", "11-02": "🌗", "12-02": "🌗", "12-31": "🌗"
-};
+// Funkcja pomocnicza do formatowania daty na "MM-DD"
+function formatMMDD(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${month}-${day}`;
+}
 
- 
-export const SWIETA_NIETYPOWE_2026: Record<string, string> = {
+// 2. Dynamiczne wyliczanie wszystkich świąt (stałych i ruchomych)
+export function getSwietaDlaRoku(year: number): Record<string, string> {
+  const easter = getEaster(year);
+  const easterMonday = addDays(easter, 1);
+  const bozeCialo = addDays(easter, 60);
+
+  return {
+    "01-01": "Nowy Rok",
+    "01-06": "Trzech Króli",
+    [formatMMDD(easter)]: "Wielkanoc",
+    [formatMMDD(easterMonday)]: "Poniedziałek Wielkanocny",
+    "05-01": "Święto Pracy",
+    "05-03": "Święto Konstytucji 3 Maja",
+    [formatMMDD(bozeCialo)]: "Boże Ciało",
+    "08-15": "Wniebowzięcie NMP",
+    "11-01": "Wszystkich Świętych",
+    "11-11": "Święto Niepodległości",
+    "12-25": "Boże Narodzenie",
+    "12-26": "Drugi dzień Świąt",
+  };
+}
+
+// Święta nietypowe mają stałe daty
+export const SWIETA_NIETYPOWE: Record<string, string> = {
   "01-21": "Dzień Babci",
   "01-22": "Dzień Dziadka",
   "02-14": "Walentynki",
@@ -46,3 +72,65 @@ export const SWIETA_NIETYPOWE_2026: Record<string, string> = {
   "12-06": "Mikołajki",
   "12-31": "Sylwester",
 };
+
+// 3. Dynamiczne niedziele handlowe
+export function getNiedzieleHandloweDlaRoku(year: number): string[] {
+  const getLastSunday = (monthIndex: number) => {
+    const d = new Date(year, monthIndex + 1, 0);
+    d.setDate(d.getDate() - d.getDay());
+    return d;
+  };
+
+  const easter = getEaster(year);
+  const sundayBeforeEaster = addDays(easter, -7);
+  
+  let grudzienHandlowa1 = new Date(year, 11, 24);
+  grudzienHandlowa1.setDate(grudzienHandlowa1.getDate() - grudzienHandlowa1.getDay() - 7);
+  let grudzienHandlowa2 = new Date(year, 11, 24);
+  grudzienHandlowa2.setDate(grudzienHandlowa2.getDate() - grudzienHandlowa2.getDay() - 14);
+
+  const dates = [
+    getLastSunday(0), // Styczeń
+    getLastSunday(3), // Kwiecień
+    getLastSunday(5), // Czerwiec
+    getLastSunday(7), // Sierpień
+    sundayBeforeEaster,
+    grudzienHandlowa1,
+    grudzienHandlowa2
+  ];
+
+  return dates.map(d => {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+}
+
+// 4. Dynamiczne fazy księżyca
+function getMoonPhaseFraction(date: Date): number {
+  // Znana data nowiu: 6 stycznia 2000, 18:14 UTC
+  const knownNewMoon = new Date(Date.UTC(2000, 0, 6, 18, 14, 0)).getTime();
+  const target = date.getTime();
+  const diff = target - knownNewMoon;
+  const days = diff / (1000 * 60 * 60 * 24);
+  
+  let phase = (days % 29.530588853) / 29.530588853;
+  if (phase < 0) phase += 1;
+  return phase;
+}
+
+export function getFazaKsiezyca(year: number, month: number, day: number): string | null {
+  const prev = getMoonPhaseFraction(new Date(Date.UTC(year, month, day - 1, 12, 0, 0)));
+  const current = getMoonPhaseFraction(new Date(Date.UTC(year, month, day, 12, 0, 0)));
+  const next = getMoonPhaseFraction(new Date(Date.UTC(year, month, day + 1, 12, 0, 0)));
+
+  const isClosest = (target: number) => {
+    const dist = (p: number) => Math.min(Math.abs(p - target), Math.abs(p - target - 1), Math.abs(p - target + 1));
+    return dist(current) < dist(prev) && dist(current) <= dist(next);
+  };
+
+  if (isClosest(0)) return "🌑";
+  if (isClosest(0.25)) return "🌓";
+  if (isClosest(0.5)) return "🌕";
+  if (isClosest(0.75)) return "🌗";
+
+  return null;
+}

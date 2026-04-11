@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { IMIENINY_RAW } from './imieniny-data';
-import { SWIETA_2026, SWIETA_NIETYPOWE_2026, NIEDZIELE_HANDLOWE_2026 } from './data';
+import { getSwietaDlaRoku, SWIETA_NIETYPOWE, getNiedzieleHandloweDlaRoku, getFazaKsiezyca } from './data';
 
 const printStyles = `
   @media print {
@@ -58,19 +58,19 @@ function CalendarSheet({ year, month, accentColor, selectedImage }: { year: numb
   const date = new Date(year, month, 1);
   const monthName = new Intl.DateTimeFormat('pl-PL', { month: 'long' }).format(date);
   
+  // POBIERANIE DYNAMICZNYCH DANYCH DLA ROKU
+  const swietaDlaRoku = getSwietaDlaRoku(year);
+  const niedzieleHandlowe = getNiedzieleHandloweDlaRoku(year);
+
   // LOGIKA DNI
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDayOfMonth = new Date(year, month, 1).getDay();
   const startingDay = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
 
-  // Dni z poprzedniego miesiąca do wypełnienia początku
   const prevMonthLastDay = new Date(year, month, 0).getDate();
   const prevMonthDays = Array.from({ length: startingDay }, (_, i) => prevMonthLastDay - startingDay + i + 1);
-
-  // Dni głównego miesiąca
   const currentMonthDays = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
-  // Dni z następnego miesiąca do dopełnienia siatki
   const totalDaysNeeded = prevMonthDays.length + currentMonthDays.length;
   const totalCells = totalDaysNeeded > 35 ? 42 : 35;
   const nextMonthDaysCount = totalCells - totalDaysNeeded;
@@ -82,13 +82,13 @@ function CalendarSheet({ year, month, accentColor, selectedImage }: { year: numb
   return (
     <div className="calendar-sheet mx-auto bg-white print:w-[297mm] print:h-[210mm] w-full max-w-[297mm] h-[210mm] flex flex-row border-[1.5px] border-slate-400 overflow-hidden shadow-2xl print:shadow-none mb-8 print:mb-0">
       
-      {/* LEWY PANEL (Habit Tracker) */}
+      {/* LEWY PANEL */}
       <div style={{ backgroundColor: accentColor }} className="w-[22%] flex flex-col text-white shrink-0 border-r-[1.5px] border-slate-400 transition-colors">
         <div className="h-[30%] w-full bg-black/20 overflow-hidden border-b border-white/20">
           {selectedImage ? (
             <img src={selectedImage} alt="Foto" className="w-full h-full object-cover opacity-90" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-white/10 text-6xl font-black">2026</div>
+            <div className="w-full h-full flex items-center justify-center text-white/10 text-6xl font-black">{year}</div>
           )}
         </div>
         
@@ -125,11 +125,13 @@ function CalendarSheet({ year, month, accentColor, selectedImage }: { year: numb
           {/* DNI GŁÓWNEGO MIESIĄCA */}
           {currentMonthDays.map((day) => {
             const dateKey = `${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            const swieto = SWIETA_2026[dateKey];
-            const swietoNietypowe = SWIETA_NIETYPOWE_2026[dateKey];
+            
+            const swieto = swietaDlaRoku[dateKey];
+            const swietoNietypowe = SWIETA_NIETYPOWE[dateKey];
+            const isHandlowa = niedzieleHandlowe.includes(`${year}-${dateKey}`);
+            const fazaKsiezyca = getFazaKsiezyca(year, month, day);
             const imiona = IMIENINY_RAW[month]?.[day - 1]?.split(', ').slice(0, 2);
             const isSunday = (day + startingDay) % 7 === 0;
-            const isHandlowa = NIEDZIELE_HANDLOWE_2026.includes(`${year}-${dateKey}`);
 
             return (
               <div key={day} className={`p-2 flex flex-col justify-between relative bg-white transition-all hover:bg-slate-50 ${isSunday ? 'bg-red-50/10' : ''}`}>
@@ -137,11 +139,20 @@ function CalendarSheet({ year, month, accentColor, selectedImage }: { year: numb
                   <span className={`text-6xl tracking-tighter ${isSunday || swieto ? 'font-black text-red-600' : 'font-bold text-slate-900'}`}>
                     {day}
                   </span>
-                  {isHandlowa && (
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 text-green-600">
-                      <path d="M2.25 2.25a.75.75 0 0 0 0 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a3.752 3.752 0 0 0-2.806 3.63c0 .414.336.75.75.75h15.75a.75.75 0 0 0 0-1.5H5.378A2.25 2.25 0 0 1 7.5 15h11.218a.75.75 0 0 0 .674-.421 60.358 60.358 0 0 0 2.96-7.228.75.75 0 0 0-.525-.965A60.864 60.864 0 0 0 5.68 4.509l-.232-.867A1.875 1.875 0 0 0 3.636 2.25H2.25ZM3.75 20.25a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0ZM16.5 20.25a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0Z" />
-                    </svg>
-                  )}
+                  
+                  {/* Ikony w prawym górnym rogu */}
+                  <div className="flex flex-col items-end gap-1">
+                    {isHandlowa && (
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 text-green-600">
+                        <path d="M2.25 2.25a.75.75 0 0 0 0 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a3.752 3.752 0 0 0-2.806 3.63c0 .414.336.75.75.75h15.75a.75.75 0 0 0 0-1.5H5.378A2.25 2.25 0 0 1 7.5 15h11.218a.75.75 0 0 0 .674-.421 60.358 60.358 0 0 0 2.96-7.228.75.75 0 0 0-.525-.965A60.864 60.864 0 0 0 5.68 4.509l-.232-.867A1.875 1.875 0 0 0 3.636 2.25H2.25ZM3.75 20.25a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0ZM16.5 20.25a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0Z" />
+                      </svg>
+                    )}
+                    {fazaKsiezyca && (
+                      <span className="text-xl leading-none opacity-80" title="Faza księżyca">
+                        {fazaKsiezyca}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="space-y-1">
                   {swieto && <div className="text-[10px] font-black text-red-700 leading-tight uppercase bg-red-100 p-1 border border-red-300 truncate">{swieto}</div>}
@@ -169,7 +180,7 @@ function CalendarSheet({ year, month, accentColor, selectedImage }: { year: numb
 }
 
 export default function GeneratorKalendarza() {
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 0, 1));
+  const [currentDate, setCurrentDate] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [accentColor, setAccentColor] = useState('#1e293b');
   const [printMode, setPrintMode] = useState<'month' | 'year'>('month');
